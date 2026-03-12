@@ -1,0 +1,119 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Pharma Metrics Glossary</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,sans-serif;background:#f8fafc;min-height:100vh;padding:20px 16px}
+  .wrap{max-width:780px;margin:0 auto}
+  h1{font-size:22px;font-weight:700;color:#1e293b;margin-bottom:4px}
+  .sub{color:#64748b;font-size:13px;margin-bottom:20px}
+  input{width:100%;padding:10px 14px;border-radius:10px;border:1px solid #e2e8f0;font-size:14px;margin-bottom:14px;outline:none;background:#fff}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  .filter-btn{padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:none;background:#e2e8f0;color:#475569;transition:all .15s}
+  .filter-btn.active{background:#1e293b;color:#fff}
+  .cards{display:flex;flex-direction:column;gap:10px}
+  .card{background:#fff;border-radius:12px;border:1px solid #e2e8f0;cursor:pointer;overflow:hidden;transition:border .2s}
+  .card.open{border-color:var(--c)}
+  .card-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
+  .badge{color:#fff;border-radius:8px;padding:3px 10px;font-weight:700;font-size:14px;background:var(--c)}
+  .term-info{margin-left:12px}
+  .term-full{font-weight:600;color:#1e293b;font-size:14px}
+  .term-cat{font-size:11px;font-weight:600;color:var(--c)}
+  .arrow{color:#94a3b8;font-size:16px}
+  .card-body{padding:0 16px 16px;border-top:1px solid #f1f5f9;display:none}
+  .card.open .card-body{display:block}
+  .def{margin:12px 0 8px;color:#334155;font-size:14px;line-height:1.6}
+  .example{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:13px;color:#166534}
+  .example strong{color:#15803d;font-size:12px}
+  .tip{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;font-size:13px;color:#78350f}
+  .tip strong{color:#92400e;font-size:12px}
+  .empty{text-align:center;color:#94a3b8;padding:40px;font-size:14px}
+  footer{text-align:center;color:#cbd5e1;font-size:11px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💊 Pharma Metrics Glossary</h1>
+  <p class="sub">Tap any term for a full explanation + example</p>
+  <input id="search" placeholder="🔍  Search terms (e.g. TRx, adherence, market...)" oninput="render()"/>
+  <div class="filters" id="filters"></div>
+  <div class="cards" id="cards"></div>
+  <footer id="footer"></footer>
+</div>
+<script>
+const catColors={Prescription:"#4f46e5",Market:"#0891b2","Time Period":"#059669","Sales & Promo":"#d97706","Data Source":"#7c3aed",Adherence:"#db2777",Clinical:"#dc2626",Stakeholder:"#65a30d","Market Access":"#ea580c"};
+const metrics=[
+  {term:"TRx",full:"Total Prescriptions",category:"Prescription",definition:"The total number of prescriptions written for a drug in a given period — includes both new and refill prescriptions.",example:"If 1,000 patients started Drug A and 500 refilled it this month, TRx = 1,500.",tip:"Think of TRx as the 'total volume' of a drug in the market."},
+  {term:"NRx",full:"New Prescriptions",category:"Prescription",definition:"Prescriptions written for a patient for the first time for that drug. Does not include refills.",example:"100 new patients started Drug A this week → NRx = 100.",tip:"NRx shows how many NEW patients are being acquired. It's a growth indicator."},
+  {term:"TRx vs NRx",full:"Total vs New Prescriptions",category:"Prescription",definition:"TRx = NRx + Refills. If TRx is high but NRx is low, the drug has loyal repeat patients but isn't acquiring new ones.",example:"TRx = 800, NRx = 200 → 600 are refills. Drug has good retention but slow new patient growth.",tip:"Compare these two to understand growth vs. loyalty balance."},
+  {term:"RRx",full:"Refill Prescriptions",category:"Prescription",definition:"Prescriptions written to refill an existing prescription — i.e., the patient has been on the drug before.",example:"500 patients refilled Drug A this month → RRx = 500.",tip:"RRx = TRx − NRx. High RRx = good patient adherence."},
+  {term:"NBRx",full:"New-to-Brand Prescriptions",category:"Prescription",definition:"Patients who are new to THIS specific brand, even if they were on a competitor or different drug before.",example:"A patient switches from Brand X to Brand A → counts as NBRx for Brand A.",tip:"NBRx captures brand switching + new-to-therapy patients. Broader than NRx in competitive terms."},
+  {term:"NTRx",full:"New-to-Therapy Prescriptions",category:"Prescription",definition:"Patients who are starting treatment in this disease area for the very first time — not previously on any drug for the condition.",example:"A newly diagnosed diabetes patient starts Drug A for the first time → NTRx.",tip:"NTRx = truly new patients entering the category. Important for market expansion."},
+  {term:"MS",full:"Market Share",category:"Market",definition:"The percentage of total prescriptions (TRx) in a market that belong to your drug.",example:"Drug A has 300 TRx; total market TRx = 1,000 → Market Share = 30%.",tip:"Market share tells you how dominant your drug is relative to competitors."},
+  {term:"MAT",full:"Moving Annual Total",category:"Time Period",definition:"The total of a metric (like TRx) over the last 12 months, rolling forward each month.",example:"MAT TRx in March = sum of TRx from April last year to March this year.",tip:"MAT smooths out seasonal spikes — great for spotting real trends."},
+  {term:"MTD",full:"Month-to-Date",category:"Time Period",definition:"Data accumulated from the start of the current month up to today.",example:"If today is March 15, MTD TRx = total TRx from March 1–15.",tip:"Use MTD to track in-month performance before the month closes."},
+  {term:"YTD",full:"Year-to-Date",category:"Time Period",definition:"Data accumulated from January 1st of the current year up to today.",example:"YTD NRx as of March = NRx from Jan 1 to today.",tip:"YTD is useful for comparing performance against annual targets."},
+  {term:"QTD",full:"Quarter-to-Date",category:"Time Period",definition:"Data from the start of the current fiscal quarter up to today.",example:"If Q1 = Jan–Mar, QTD on Feb 10 = data from Jan 1 to Feb 10.",tip:"Use QTD to track progress against quarterly goals."},
+  {term:"SOV",full:"Share of Voice",category:"Sales & Promo",definition:"Your brand's promotional activity as a percentage of total category promotion.",example:"If 5 reps promote Drug A and 20 reps total exist in the market, SOV ≈ 25%.",tip:"SOV vs. Market Share comparison tells you if you're over- or under-promoting."},
+  {term:"IQVIA / APLD",full:"Anonymized Patient Level Data",category:"Data Source",definition:"Patient-level prescription data (anonymized) sourced from IQVIA. Shows patient journey, switches, adherence.",example:"APLD shows Patient #XYZ started Drug A, then switched to Drug B after 3 months.",tip:"APLD gives you the richest insight into real patient behavior over time."},
+  {term:"PDC",full:"Proportion of Days Covered",category:"Adherence",definition:"The percentage of days a patient has medication available to them in a period. A key adherence metric.",example:"Patient had 270 days of drug supply in a 365-day year → PDC = 74%.",tip:"PDC > 80% is generally considered 'adherent'. Important for chronic disease drugs."},
+  {term:"MPR",full:"Medication Possession Ratio",category:"Adherence",definition:"Similar to PDC — ratio of days supply dispensed vs. days in the observation period.",example:"Patient got 300 days of supply over 365 days → MPR = 82%.",tip:"MPR can exceed 100% (stockpiling). PDC is generally preferred as it caps at 100%."},
+  {term:"LOT",full:"Line of Therapy",category:"Clinical",definition:"The sequence in which treatments are given. 1L = first treatment tried, 2L = second after failure/switch, etc.",example:"Patient first tried Drug A (1L), then switched to Drug B after it didn't work (2L).",tip:"LOT is critical in oncology and chronic diseases. Being 1L = huge commercial advantage."},
+  {term:"KOL",full:"Key Opinion Leader",category:"Stakeholder",definition:"A highly influential physician or expert whose opinions shape prescribing behavior of other doctors.",example:"Dr. Smith publishes guidelines used by 500 other oncologists — she is a KOL.",tip:"Engaging KOLs early in a launch is a key commercial strategy."},
+  {term:"HCP",full:"Healthcare Provider / Practitioner",category:"Stakeholder",definition:"Any licensed professional who provides patient care — doctors, NPs, PAs, etc.",example:"Your sales rep targets 50 HCPs in their territory.",tip:"HCP is the umbrella term. 'Physician' or 'MD' is more specific."},
+  {term:"PBM",full:"Pharmacy Benefit Manager",category:"Market Access",definition:"Companies that manage prescription drug benefits on behalf of insurers. They control formularies.",example:"Express Scripts (a PBM) places Drug A on Tier 2, making it cheaper for patients.",tip:"PBM decisions (formulary placement) hugely impact access and sales volume."},
+  {term:"PA",full:"Prior Authorization",category:"Market Access",definition:"A requirement by insurers that doctors get approval before prescribing certain drugs.",example:"A payer requires PA for Drug A → doctor must submit forms before patient gets it.",tip:"High PA burden = friction in the prescribing process = potential lost scripts."},
+];
+
+let activeCategory="All", openTerm=null;
+const categories=["All",...new Set(metrics.map(m=>m.category))];
+
+function render(){
+  const q=document.getElementById("search").value.toLowerCase();
+  const filtered=metrics.filter(m=>{
+    const matchCat=activeCategory==="All"||m.category===activeCategory;
+    const matchQ=!q||m.term.toLowerCase().includes(q)||m.full.toLowerCase().includes(q)||m.definition.toLowerCase().includes(q);
+    return matchCat&&matchQ;
+  });
+  const cards=document.getElementById("cards");
+  if(!filtered.length){cards.innerHTML='<div class="empty">No terms found. Try a different search!</div>';return;}
+  cards.innerHTML=filtered.map(m=>{
+    const c=catColors[m.category]||"#64748b";
+    const isOpen=openTerm===m.term;
+    return `<div class="card${isOpen?" open":""}" style="--c:${c}" onclick="toggle('${m.term.replace(/'/g,"\\'")}')">
+      <div class="card-header">
+        <div style="display:flex;align-items:center">
+          <span class="badge">${m.term}</span>
+          <div class="term-info">
+            <div class="term-full">${m.full}</div>
+            <div class="term-cat">${m.category}</div>
+          </div>
+        </div>
+        <span class="arrow">${isOpen?"▲":"▼"}</span>
+      </div>
+      <div class="card-body">
+        <p class="def">${m.definition}</p>
+        <div class="example"><strong>📊 EXAMPLE &nbsp;</strong>${m.example}</div>
+        <div class="tip"><strong>💡 MEMORY TIP &nbsp;</strong>${m.tip}</div>
+      </div>
+    </div>`;
+  }).join("");
+  document.getElementById("footer").textContent=`${metrics.length} terms · Save this file to use offline`;
+}
+
+function toggle(term){openTerm=openTerm===term?null:term;render();}
+
+function initFilters(){
+  const el=document.getElementById("filters");
+  el.innerHTML=categories.map(cat=>`<button class="filter-btn${cat===activeCategory?" active":""}" onclick="setCategory('${cat}')">${cat}</button>`).join("");
+}
+
+function setCategory(cat){activeCategory=cat;initFilters();render();}
+
+initFilters();render();
+</script>
+</body>
+</html>
